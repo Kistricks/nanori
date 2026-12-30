@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nanori</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nanori">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0e1127">
+<link rel="manifest" href="nanori.webmanifest">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e1127;color:#f3ead7;font:17px/1.5 system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cadre{position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
+canvas{display:block;outline:none;touch-action:none}
+#accueil{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;background:#0e1127}
+h1{font-size:44px;line-height:1.05;margin:0}
+p{margin:0;max-width:34ch}
+button{font:inherit;font-weight:700;font-size:20px;min-height:56px;padding:0 44px;border:0;border-radius:8px;background:#e0452f;color:#fff}
+button:focus-visible{outline:3px solid #f3ead7;outline-offset:3px}
+progress{width:min(280px,80%);height:12px;accent-color:#e0452f}
+.pile{display:flex;flex-direction:column;align-items:center;gap:20px;width:100%}
+ol{margin:0;padding-left:1.4em;max-width:34ch;text-align:left}
+li+li{margin-top:10px}
+.discret{background:none;border:1px solid #6b7096;font-size:17px;font-weight:400;min-height:48px;padding:0 24px}
+[hidden]{display:none!important}
+</style>
+
+</head>
+<body>
+<div id="cadre">
+<canvas id="canvas"></canvas>
+<div id="accueil">
+<h1>Nanori</h1>
+<div id="installer" class="pile" hidden>
+<p>Avant de jouer, mets le jeu sur ton écran d'accueil : tu l'auras en plein écran et tes parties seront mieux gardées.</p>
+<ol>
+<li>Ouvre cette page dans Safari.</li>
+<li>Touche Partager, le carré avec une flèche vers le haut. S'il n'est pas visible, touche d'abord « … ».</li>
+<li>Choisis « Sur l'écran d'accueil », puis « Ajouter ».</li>
+<li>Ferme Safari et lance Nanori depuis ton écran d'accueil.</li>
+</ol>
+<button id="ici" class="discret">Jouer ici quand même</button>
+</div>
+<div id="depart" class="pile">
+<p id="mot">La première fois, environ 135 Mo à charger : mets-toi en Wi-Fi.</p>
+<button id="jouer">Jouer</button>
+<progress id="barre" max="1" value="0" hidden></progress>
+</div>
+</div>
+</div>
+<script src="index.js?v=0.48.0"></script>
+<script>
+{
+const $ = i => document.getElementById(i);
+// Les gros fichiers sont coupés en morceaux, gardés sur le téléphone : ils ne se retéléchargent pas à chaque ouverture.
+const VERSION = '0.48.0', MORCEAUX = {"index.wasm": ["v0480-wasm-00.bin", "v0480-wasm-01.bin", "v0480-wasm-02.bin", "v0480-wasm-03.bin", "v0480-wasm-04.bin"], "index.pck": ["v0480-pck-00.bin", "v0480-pck-01.bin", "v0480-pck-02.bin", "v0480-pck-03.bin", "v0480-pck-04.bin", "v0480-pck-05.bin", "v0480-pck-06.bin", "v0480-pck-07.bin", "v0480-pck-08.bin", "v0480-pck-09.bin", "v0480-pck-10.bin", "v0480-pck-11.bin"]};
+const vrai = window.fetch.bind(window);
+let reserve = null;
+const ouvrir = async () => {
+	try {
+		for (const n of await caches.keys()) if (n.startsWith('nanori-') && n !== 'nanori-' + VERSION) await caches.delete(n);
+		reserve = await caches.open('nanori-' + VERSION);
+	} catch (e) { reserve = null; }      // navigation privée : on s'en passe
+};
+const morceau = async nom => {
+	let r = reserve && await reserve.match(nom).catch(() => null);
+	if (r) return r.arrayBuffer();
+	for (let essai = 0; ; essai++) {
+		try {
+			r = await vrai(nom);
+			if (!r.ok) throw new Error(nom + ' (' + r.status + ')');
+			const o = await r.arrayBuffer();
+			if (reserve) await reserve.put(nom, new Response(o)).catch(() => {});
+			return o;
+		} catch (e) {
+			if (essai === 3) throw new Error('la connexion a coupé, ' + e.message);
+			await new Promise(f => setTimeout(f, 1000 << essai));
+		}
+	}
+};
+window.fetch = (quoi, o) => {
+	const nom = String(quoi && quoi.url || quoi).split('/').pop().split('?')[0];
+	const liste = MORCEAUX[nom];
+	if (!liste) return vrai(quoi, o);
+	let i = 0;
+	const flux = new ReadableStream({async pull(c) {
+		if (i >= liste.length) return c.close();
+		c.enqueue(new Uint8Array(await morceau(liste[i++])));
+	}}, {highWaterMark: 0});
+	return Promise.resolve(new Response(flux, {headers: {'Content-Type': nom.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}}));
+};
+// Google ne laisse pas lire sa réponse : on sait seulement si l'envoi est parti.
+window.nanoriEnvoyer = (adresse, corps, fini) => {
+	const stop = new AbortController();
+	const t = setTimeout(() => stop.abort(), 20000);
+	vrai(adresse, {method: 'POST', mode: 'no-cors', credentials: 'omit', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: corps, signal: stop.signal})
+		.then(() => fini(true), () => fini(false)).finally(() => clearTimeout(t));
+};
+const installee = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (iphone && !installee) { $('installer').hidden = false; $('depart').hidden = true; }
+$('ici').addEventListener('click', () => { $('installer').hidden = true; $('depart').hidden = false; });
+const dire = t => { $('accueil').hidden = false; $('depart').hidden = false; $('installer').hidden = true; $('barre').hidden = true; $('jouer').hidden = true; $('mot').textContent = t; };
+// Le jeu prend la zone visible, sans l'encoche ni les barres : Godot, lui, prendrait toute la fenêtre et déborderait en bas.
+const caler = () => {
+	const c = $('canvas'), z = $('cadre').getBoundingClientRect(), v = window.visualViewport, e = window.devicePixelRatio || 1;
+	const ecrit = /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '');      // le clavier ne doit pas écraser le jeu
+	const l = Math.floor(z.width), h = Math.floor(v && !ecrit && Math.abs(v.scale - 1) < .01 ? Math.min(z.height, v.height - z.top) : z.height);
+	if (l < 50 || h < 50) return;
+	c.style.width = l + 'px'; c.style.height = h + 'px';
+	const L = Math.floor(l * e), H = Math.floor(h * e);
+	if (c.width !== L || c.height !== H) { c.width = L; c.height = H; }
+};
+new ResizeObserver(caler).observe($('cadre'));
+for (const q of ['resize', 'orientationchange', 'pageshow']) addEventListener(q, () => { caler(); setTimeout(caler, 400); });
+if (window.visualViewport) visualViewport.addEventListener('resize', caler);
+document.addEventListener('focusout', () => setTimeout(() => { scrollTo(0, 0); caler(); }, 100));
+let lance = false;
+const perdu = e => dire('Le jeu s\'est arrêté. Ferme-le et rouvre-le, ta partie est gardée. Si ça recommence, envoie une capture de cette page à la personne qui t\'a donné le lien. Message : ' + (e && e.message || e));
+$('jouer').addEventListener('click', async () => {
+	if (lance) return;
+	lance = true;
+	$('jouer').hidden = true; $('barre').hidden = false; $('mot').textContent = 'Chargement…';
+	const manque = Engine.getMissingFeatures({threads: false});
+	if (manque.length) return dire('Ce navigateur ne peut pas lancer le jeu. Il manque : ' + manque.join(', '));
+	await ouvrir();
+	try { navigator.storage.persist().catch(() => {}); } catch (e) {}
+	caler();
+	new Engine(Object.assign({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":100566596,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, {canvasResizePolicy: 0})).startGame({onProgress(a, b) {
+		if (b > 0) { $('barre').value = a / b; $('mot').textContent = a < b ? 'Chargement : ' + Math.round(a / 1e6) + ' Mo sur ' + Math.round(b / 1e6) : 'Démarrage…'; }
+	}}).then(() => { $('accueil').hidden = true; }, perdu);
+});
+$('canvas').addEventListener('webglcontextlost', () => perdu('mémoire graphique perdue'));
+document.addEventListener('gesturestart', e => e.preventDefault());
+}
+</script>
+</body>
+</html>
+
