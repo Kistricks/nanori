@@ -54,12 +54,12 @@ li+li{margin-top:10px}
 </div>
 </div>
 </div>
-<script src="index.js?v=0.48.0"></script>
+<script src="index.js?v=0.48.6"></script>
 <script>
 {
 const $ = i => document.getElementById(i);
 // Les gros fichiers sont coupés en morceaux, gardés sur le téléphone : ils ne se retéléchargent pas à chaque ouverture.
-const VERSION = '0.48.0', MORCEAUX = {"index.wasm": ["v0480-wasm-00.bin", "v0480-wasm-01.bin", "v0480-wasm-02.bin", "v0480-wasm-03.bin", "v0480-wasm-04.bin"], "index.pck": ["v0480-pck-00.bin", "v0480-pck-01.bin", "v0480-pck-02.bin", "v0480-pck-03.bin", "v0480-pck-04.bin", "v0480-pck-05.bin", "v0480-pck-06.bin", "v0480-pck-07.bin", "v0480-pck-08.bin", "v0480-pck-09.bin", "v0480-pck-10.bin", "v0480-pck-11.bin"]};
+const VERSION = '0.48.6', MORCEAUX = {"index.wasm": ["v0486-wasm-00.bin", "v0486-wasm-01.bin", "v0486-wasm-02.bin", "v0486-wasm-03.bin", "v0486-wasm-04.bin"], "index.pck": ["v0486-pck-00.bin", "v0486-pck-01.bin", "v0486-pck-02.bin", "v0486-pck-03.bin", "v0486-pck-04.bin", "v0486-pck-05.bin", "v0486-pck-06.bin", "v0486-pck-07.bin", "v0486-pck-08.bin", "v0486-pck-09.bin", "v0486-pck-10.bin", "v0486-pck-11.bin", "v0486-pck-12.bin"]};
 const vrai = window.fetch.bind(window);
 let reserve = null;
 const ouvrir = async () => {
@@ -132,7 +132,7 @@ $('jouer').addEventListener('click', async () => {
 	await ouvrir();
 	try { navigator.storage.persist().catch(() => {}); } catch (e) {}
 	caler();
-	new Engine(Object.assign({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":100566596,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, {canvasResizePolicy: 0})).startGame({onProgress(a, b) {
+	new Engine(Object.assign({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":105007744,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, {canvasResizePolicy: 0})).startGame({onProgress(a, b) {
 		if (b > 0) { $('barre').value = a / b; $('mot').textContent = a < b ? 'Chargement : ' + Math.round(a / 1e6) + ' Mo sur ' + Math.round(b / 1e6) : 'Démarrage…'; }
 	}}).then(() => { $('accueil').hidden = true; }, perdu);
 });
